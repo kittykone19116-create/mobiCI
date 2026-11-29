@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'pages/accueil_carte_page.dart';
+import 'pages/detail_trajet_page.dart';
 import 'theme.dart';
 
 void main() {
@@ -15,7 +15,7 @@ class MobiCIApp extends StatelessWidget {
       title: 'MobiCI',
       debugShowCheckedModeBanner: false,
       theme: themeMobiCI,
-                  home: const AccueilCartePage(etat: EtatAccueil.normal),
+      home: const DetailTrajetPage(etat: EtatDetail.perteReseau),
     );
   }
 }
