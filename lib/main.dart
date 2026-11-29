@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'pages/detail_trajet_page.dart';
+import 'pages/signaler_page.dart';
 import 'theme.dart';
 
 void main() {
@@ -15,7 +15,7 @@ class MobiCIApp extends StatelessWidget {
       title: 'MobiCI',
       debugShowCheckedModeBanner: false,
       theme: themeMobiCI,
-      home: const DetailTrajetPage(etat: EtatDetail.perteReseau),
+      home: const SignalerPage(etat: EtatSignaler.enAttente),
     );
   }
 }
