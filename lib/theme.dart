@@ -22,6 +22,8 @@ final ThemeData themeMobiCI = ThemeData(
     style: FilledButton.styleFrom(
       backgroundColor: CouleursMobiCI.orange,
       foregroundColor: Colors.white,
+      disabledBackgroundColor: const Color(0xFFA9B1BC),
+      disabledForegroundColor: Colors.white,
     ),
   ),
 );
