@@ -12,3 +12,10 @@ String? validerDifferent(String? valeur, String autre) {
   }
   return null;
 }
+
+String? validerLongueurMax(String? valeur, int max, String champ) {
+  if (valeur != null && valeur.trim().length > max) {
+    return '$champ ne doit pas dépasser $max caractères';
+  }
+  return null;
+}

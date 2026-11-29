@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../theme.dart';
+import '../utils/validateurs.dart';
 
 // Les 4 états dessinés sur la maquette 5 de la fiche J1
 enum EtatSignaler { formulaireVide, pasDeConnexion, envoiReussi, enAttente }
@@ -22,6 +23,10 @@ class _SignalerPageState extends State<SignalerPage> {
     'Changement d’arrêt',
   ];
 
+  final _formKey = GlobalKey<FormState>();
+  final _localisation = TextEditingController(text: 'Ma position actuelle');
+  final _commentaire = TextEditingController();
+
   // Index du type choisi ; null = aucun (bouton Envoyer grisé)
   int? _choix;
 
@@ -38,6 +43,19 @@ class _SignalerPageState extends State<SignalerPage> {
         if (mounted) _afficherDialogue();
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _localisation.dispose();
+    _commentaire.dispose();
+    super.dispose();
+  }
+
+  void _envoyer() {
+    // Arrêt si un champ est invalide
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    context.pop(_types[_choix!]);
   }
 
   void _afficherDialogue() {
@@ -90,48 +108,58 @@ class _SignalerPageState extends State<SignalerPage> {
   }
 
   Widget _formulaire() {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text(
-          'Type de problème',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        for (var i = 0; i < _types.length; i++) _tuileType(i),
-        const SizedBox(height: 16),
-        const Text(
-          'Localisation',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        TextFormField(
-          initialValue: 'Ma position actuelle',
-          decoration: const InputDecoration(border: OutlineInputBorder()),
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'Commentaire (facultatif)',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        const TextField(
-          maxLines: 3,
-          decoration: InputDecoration(border: OutlineInputBorder()),
-        ),
-        const SizedBox(height: 16),
-        _sectionPhotos(),
-        const SizedBox(height: 24),
-        SizedBox(
-          height: 52,
-          child: FilledButton(
-            // grisé tant qu'aucun type n'est choisi ; renvoie le type à l'Accueil
-            onPressed:
-                _choix == null ? null : () => context.pop(_types[_choix!]),
-            child: const Text('Envoyer'),
+    return Form(
+      key: _formKey,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'Type de problème',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
-        ),
-      ],
+          const SizedBox(height: 8),
+          for (var i = 0; i < _types.length; i++) _tuileType(i),
+          const SizedBox(height: 16),
+          const Text(
+            'Localisation',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _localisation,
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.place),
+              border: OutlineInputBorder(),
+            ),
+            validator: (v) => validerObligatoire(v, 'La localisation'),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Commentaire (facultatif)',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: _commentaire,
+            maxLines: 3,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(border: OutlineInputBorder()),
+            validator: (v) => validerLongueurMax(v, 200, 'Le commentaire'),
+          ),
+          const SizedBox(height: 16),
+          _sectionPhotos(),
+          const SizedBox(height: 24),
+          SizedBox(
+            height: 52,
+            child: FilledButton(
+              // grisé tant qu'aucun type n'est choisi
+              onPressed: _choix == null ? null : _envoyer,
+              child: const Text('Envoyer'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
