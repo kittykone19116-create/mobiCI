@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'pages/recherche_itineraire_page.dart';
+import 'pages/resultats_itineraire_page.dart';
 import 'theme.dart';
 
 void main() {
@@ -15,7 +15,7 @@ class MobiCIApp extends StatelessWidget {
       title: 'MobiCI',
       debugShowCheckedModeBanner: false,
       theme: themeMobiCI,
-      home: const RechercheItinerairePage(etat: EtatRecherche.champsVides),
+            home: const ResultatsItinerairePage(etat: EtatResultats.normal),
     );
   }
 }
