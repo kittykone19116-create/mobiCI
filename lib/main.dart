@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'pages/accueil_carte_page.dart';
+import 'router.dart';
 import 'theme.dart';
 
 void main() {
@@ -11,11 +11,11 @@ class MobiCIApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return MaterialApp.router(
       title: 'MobiCI',
       debugShowCheckedModeBanner: false,
       theme: themeMobiCI,
-      home: const AccueilCartePage(etat: EtatAccueil.normal),
+      routerConfig: routeur,
     );
   }
 }

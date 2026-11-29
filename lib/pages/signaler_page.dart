@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../theme.dart';
 
 // Les 4 états dessinés sur la maquette 5 de la fiche J1
@@ -64,7 +65,8 @@ class _SignalerPageState extends State<SignalerPage> {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () {},
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/'),
         ),
         title: const Text('Signaler'),
       ),
@@ -123,8 +125,9 @@ class _SignalerPageState extends State<SignalerPage> {
         SizedBox(
           height: 52,
           child: FilledButton(
-            // grisé tant qu'aucun type n'est choisi
-            onPressed: _choix == null ? null : () {},
+            // grisé tant qu'aucun type n'est choisi ; renvoie le type à l'Accueil
+            onPressed:
+                _choix == null ? null : () => context.pop(_types[_choix!]),
             child: const Text('Envoyer'),
           ),
         ),
@@ -287,7 +290,7 @@ class _Confirmation extends StatelessWidget {
             width: double.infinity,
             height: 52,
             child: FilledButton(
-              onPressed: () {},
+              onPressed: () => context.go('/'),
               child: const Text('Retour à la carte'),
             ),
           ),

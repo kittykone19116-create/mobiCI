@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../theme.dart';
 
 // Les 4 états dessinés sur la maquette 3 de la fiche J1
@@ -10,9 +11,14 @@ enum EtatResultats {
 }
 
 class ResultatsItinerairePage extends StatelessWidget {
-  const ResultatsItinerairePage({super.key, this.etat = EtatResultats.normal});
+  const ResultatsItinerairePage({
+    super.key,
+    this.etat = EtatResultats.normal,
+    this.onChoisir,
+  });
 
   final EtatResultats etat;
+  final VoidCallback? onChoisir; // appelé quand on touche un itinéraire
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +26,8 @@ class ResultatsItinerairePage extends StatelessWidget {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () {},
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/'),
         ),
         title: const Text('Abobo → Cocody'),
       ),
@@ -38,12 +45,15 @@ class ResultatsItinerairePage extends StatelessWidget {
   List<Widget> _contenu() {
     switch (etat) {
       case EtatResultats.normal:
-        return const [
-          _CarteDirecte(tarif: 'Tarif estimé : ≈ 400 FCFA'),
-          SizedBox(height: 12),
-          _CarteCorrespondance(),
-          SizedBox(height: 16),
-          Text('Durées et tarifs : estimations.'),
+        return [
+          InkWell(
+            onTap: onChoisir,
+            child: const _CarteDirecte(tarif: 'Tarif estimé : ≈ 400 FCFA'),
+          ),
+          const SizedBox(height: 12),
+          InkWell(onTap: onChoisir, child: const _CarteCorrespondance()),
+          const SizedBox(height: 16),
+          const Text('Durées et tarifs : estimations.'),
         ];
       case EtatResultats.chargement:
         return const [

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../theme.dart';
+import '../utils/validateurs.dart';
 
 // Les 4 états dessinés sur la maquette 2 de la fiche J1
 enum EtatRecherche { champsVides, suggestions, aucunResultat, pasDeConnexion }
@@ -24,19 +26,57 @@ class _RechercheItinerairePageState extends State<RechercheItinerairePage> {
     'Adjamé · Renault',
   ];
 
-  static const _favoris = [
-    'Abobo → Adjamé',
-    'Abobo → Cocody',
-  ];
+  static const _favoris = ['Abobo → Adjamé', 'Abobo → Cocody'];
+
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _depart;
+  late final TextEditingController _destination;
 
   @override
   void initState() {
     super.initState();
-    if (widget.etat == EtatRecherche.pasDeConnexion) {
+    final etat = widget.etat;
+    _depart = TextEditingController(
+      text: etat == EtatRecherche.champsVides ? '' : 'Gare d’Abobo',
+    );
+    _destination = TextEditingController(
+      text: switch (etat) {
+        EtatRecherche.champsVides => '',
+        EtatRecherche.suggestions => 'Adj',
+        EtatRecherche.aucunResultat => 'Xyzt',
+        EtatRecherche.pasDeConnexion => 'Adjamé · Liberté',
+      },
+    );
+    _depart.addListener(_majBouton);
+    _destination.addListener(_majBouton);
+
+    if (etat == EtatRecherche.pasDeConnexion) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _afficherDialogue();
       });
     }
+  }
+
+  @override
+  void dispose() {
+    _depart.dispose();
+    _destination.dispose();
+    super.dispose();
+  }
+
+  void _majBouton() => setState(() {});
+
+  // Bouton actif quand les deux champs sont remplis. Dans l'état
+  // « suggestions » de la maquette, il reste gris : la destination n'est
+  // pas encore choisie dans la liste.
+  bool get _actif =>
+      _depart.text.trim().isNotEmpty &&
+      _destination.text.trim().isNotEmpty &&
+      widget.etat != EtatRecherche.suggestions;
+
+  void _rechercher() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    context.push('/resultats');
   }
 
   void _afficherDialogue() {
@@ -54,16 +94,6 @@ class _RechercheItinerairePageState extends State<RechercheItinerairePage> {
             child: const Text('OK'),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _champ(String indice, String? valeur) {
-    return TextFormField(
-      initialValue: valeur,
-      decoration: InputDecoration(
-        hintText: indice,
-        border: const OutlineInputBorder(),
       ),
     );
   }
@@ -119,57 +149,63 @@ class _RechercheItinerairePageState extends State<RechercheItinerairePage> {
   Widget build(BuildContext context) {
     final etat = widget.etat;
 
-    final String? depart =
-        etat == EtatRecherche.champsVides ? null : 'Gare d’Abobo';
-    final String? destination = switch (etat) {
-      EtatRecherche.champsVides => null,
-      EtatRecherche.suggestions => 'Adj',
-      EtatRecherche.aucunResultat => 'Xyzt',
-      EtatRecherche.pasDeConnexion => 'Adjamé · Liberté',
-    };
-
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {},
-        ),
-        title: const Text('Itinéraire'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _champ('Départ', depart),
-          const SizedBox(height: 12),
-          _champ('Destination', destination),
-          const SizedBox(height: 16),
-          if (etat == EtatRecherche.suggestions) ...[
-            for (final s in _suggestions) _tuile(s),
-            const SizedBox(height: 8),
-          ],
-          if (etat != EtatRecherche.aucunResultat)
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: FilledButton(
-                // grisé tant que la recherche n'est pas prête
-                onPressed:
-                    etat == EtatRecherche.pasDeConnexion ? () {} : null,
-                child: const Text('Rechercher'),
+      appBar: AppBar(title: const Text('Itinéraire')),
+      body: Form(
+        key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TextFormField(
+              controller: _depart,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                hintText: 'Départ',
+                prefixIcon: Icon(Icons.trip_origin),
+                border: OutlineInputBorder(),
               ),
+              validator: (v) => validerObligatoire(v, 'Le départ'),
             ),
-          if (etat == EtatRecherche.champsVides ||
-              etat == EtatRecherche.pasDeConnexion) ...[
-            const SizedBox(height: 24),
-            const Text(
-              'Trajets favoris',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _destination,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                hintText: 'Destination',
+                prefixIcon: Icon(Icons.place),
+                border: OutlineInputBorder(),
+              ),
+              validator: (v) =>
+                  validerObligatoire(v, 'La destination') ??
+                  validerDifferent(v, _depart.text),
             ),
-            const SizedBox(height: 8),
-            for (final f in _favoris) _tuile(f, favori: true),
+            const SizedBox(height: 16),
+            if (etat == EtatRecherche.suggestions) ...[
+              for (final s in _suggestions) _tuile(s),
+              const SizedBox(height: 8),
+            ],
+            if (etat != EtatRecherche.aucunResultat)
+              SizedBox(
+                height: 48,
+                child: FilledButton(
+                  onPressed: _actif ? _rechercher : null,
+                  child: const Text('Rechercher'),
+                ),
+              ),
+            if (etat == EtatRecherche.champsVides ||
+                etat == EtatRecherche.pasDeConnexion) ...[
+              const SizedBox(height: 24),
+              const Text(
+                'Trajets favoris',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              for (final f in _favoris) _tuile(f, favori: true),
+            ],
+            if (etat == EtatRecherche.aucunResultat) _aucunResultat(),
           ],
-          if (etat == EtatRecherche.aucunResultat) _aucunResultat(),
-        ],
+        ),
       ),
     );
   }

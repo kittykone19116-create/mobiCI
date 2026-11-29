@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../theme.dart';
 
 // Les 4 états dessinés sur la maquette 4 de la fiche J1
@@ -18,7 +19,8 @@ class DetailTrajetPage extends StatelessWidget {
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () {},
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go('/'),
         ),
         title: const Text('Détail du trajet'),
       ),

@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter/material.dart';
@@ -51,7 +52,13 @@ class _AccueilCartePageState extends State<AccueilCartePage> {
       ),
     );
   }
-
+  Future<void> _ouvrirSignalement() async {
+    final type = await context.push<String>('/signaler');
+    if (type == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Signalement « $type » envoyé')),
+    );
+  }
   @override
   Widget build(BuildContext context) {
     final etat = widget.etat;
@@ -60,11 +67,12 @@ class _AccueilCartePageState extends State<AccueilCartePage> {
       body: Column(
         children: [
           if (etat == EtatAccueil.horsLigne) const _BandeauHorsLigne(),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: TextField(
               readOnly: true,
-              decoration: InputDecoration(
+              onTap: () => context.push('/recherche'),
+              decoration: const InputDecoration(
                 hintText: 'Où allez-vous ?',
                 border: OutlineInputBorder(),
               ),
@@ -83,7 +91,7 @@ class _AccueilCartePageState extends State<AccueilCartePage> {
             child: Align(
               alignment: Alignment.centerRight,
               child: FilledButton.icon(
-                onPressed: () {},
+                onPressed: _ouvrirSignalement,
                 style: FilledButton.styleFrom(
                   backgroundColor: CouleursMobiCI.rouge,
                 ),
