@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../models/itineraire.dart';
 import '../theme.dart';
 
 // Les 4 états dessinés sur la maquette 4 de la fiche J1
@@ -9,12 +10,18 @@ enum EtatDetail { normal, incomplet, arretIntrouvable, perteReseau }
 enum _StatutEtape { courante, aVenir, indisponible }
 
 class DetailTrajetPage extends StatelessWidget {
-  const DetailTrajetPage({super.key, this.etat = EtatDetail.normal});
+  const DetailTrajetPage({
+    super.key,
+    this.etat = EtatDetail.normal,
+    this.itineraire,
+  });
 
   final EtatDetail etat;
+  final Itineraire? itineraire;
 
   @override
   Widget build(BuildContext context) {
+    final it = itineraire;
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -27,20 +34,60 @@ class DetailTrajetPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Abobo → Cocody · ≈ 50 min',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          Text(
+            it == null
+                ? 'Abobo → Cocody · ≈ 50 min'
+                : '${it.segments.first.monter.nom} → '
+                    '${it.segments.last.descendre.nom} · '
+                    '≈ ${it.dureeMinutes} min',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
-          ..._contenu(),
+          ..._contenu(context),
         ],
       ),
     );
   }
 
-  List<Widget> _contenu() {
+  // Une étape « Monter » et une étape « Descendre » par tronçon du trajet
+  List<Widget> _etapesReelles(Itineraire it) {
+    final etapes = <Widget>[];
+    var numero = 1;
+    for (final s in it.segments) {
+      etapes.add(_Etape(
+        numero: numero,
+        titre: 'Monter · ${s.ligne.mode.libelle}',
+        sousTitre: '${s.monter.nom}, direction ${s.descendre.nom}',
+        statut: numero == 1 ? _StatutEtape.courante : _StatutEtape.aVenir,
+      ));
+      numero++;
+      etapes.add(_Etape(
+        numero: numero,
+        titre: 'Descendre',
+        sousTitre: s.descendre.nom,
+      ));
+      numero++;
+    }
+    return etapes;
+  }
+
+  List<Widget> _contenu(BuildContext context) {
     switch (etat) {
       case EtatDetail.normal:
+        if (itineraire != null) {
+          return [
+            ..._etapesReelles(itineraire!),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: FilledButton(
+                onPressed: () => context.push('/suivi', extra: itineraire),
+                child: const Text('Démarrer le trajet'),
+              ),
+            ),
+          ];
+        }
         return [
           const _Etape(
             numero: 1,

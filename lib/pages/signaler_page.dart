@@ -1,80 +1,103 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
+import '../data/lieux_data.dart';
+import '../data/signalements_store.dart';
+import '../models/signalement.dart';
+import '../services/position_service.dart';
 import '../theme.dart';
 import '../utils/validateurs.dart';
 
-// Les 4 états dessinés sur la maquette 5 de la fiche J1
-enum EtatSignaler { formulaireVide, pasDeConnexion, envoiReussi, enAttente }
-
 class SignalerPage extends StatefulWidget {
-  const SignalerPage({super.key, this.etat = EtatSignaler.formulaireVide});
-
-  final EtatSignaler etat;
+  const SignalerPage({super.key});
 
   @override
   State<SignalerPage> createState() => _SignalerPageState();
 }
 
 class _SignalerPageState extends State<SignalerPage> {
+  // Ordre de la maquette 5
   static const _types = [
-    'Embouteillage',
-    'Inondation',
-    'Autre perturbation',
-    'Changement d’arrêt',
+    TypeSignalement.embouteillage,
+    TypeSignalement.inondation,
+    TypeSignalement.autre,
+    TypeSignalement.changementArret,
   ];
 
   final _formKey = GlobalKey<FormState>();
-  final _localisation = TextEditingController(text: 'Ma position actuelle');
+  final _localisationCtrl = TextEditingController(text: 'Localisation en cours…');
   final _commentaire = TextEditingController();
+  final _selecteur = ImagePicker();
 
-  // Index du type choisi ; null = aucun (bouton Envoyer grisé)
-  int? _choix;
-
-  // Nombre de photos ajoutées (maximum 3, simulation sans appareil photo)
-  int _photos = 0;
+  int? _choix; // null = aucun type choisi (bouton Envoyer grisé)
+  final List<String> _photos = [];
+  LatLng? _position;
+  String _lieuProche = '';
+  bool _envoye = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.etat == EtatSignaler.pasDeConnexion) {
-      _choix = 0; // « Embouteillage » est coché sur la maquette
-      _photos = 1;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _afficherDialogue();
-      });
-    }
+    _localiser();
   }
 
   @override
   void dispose() {
-    _localisation.dispose();
+    _localisationCtrl.dispose();
     _commentaire.dispose();
     super.dispose();
   }
 
-  void _envoyer() {
-    // Arrêt si un champ est invalide
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    context.pop(_types[_choix!]);
+  // L'application sait directement où se trouve la personne
+  Future<void> _localiser() async {
+    final (position, statut) = await PositionService.positionActuelle();
+    if (!mounted) return;
+    setState(() {
+      _position = position;
+      if (position == null) {
+        _lieuProche = '';
+        _localisationCtrl.text = PositionService.message(statut);
+      } else {
+        _lieuProche = lieuLePlusProche(position).$1.nom;
+        _localisationCtrl.text = 'Ma position actuelle (près de $_lieuProche)';
+      }
+    });
   }
 
-  void _afficherDialogue() {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Pas de connexion internet'),
-        content: const Text(
-          'Passez en mode hors-ligne : votre signalement sera envoyé au '
-          'retour du réseau.',
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('OK'),
-          ),
-        ],
+  Future<void> _prendrePhoto() async {
+    if (_photos.length >= 3) return;
+    try {
+      final photo = await _selecteur.pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1280,
+        imageQuality: 80,
+      );
+      if (photo == null || !mounted) return;
+      setState(() => _photos.add(photo.path));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossible d’ouvrir l’appareil photo.')),
+      );
+    }
+  }
+
+  void _envoyer() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    ajouterSignalement(
+      Signalement(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        type: _types[_choix!],
+        position: _position!,
+        lieu: _lieuProche,
+        date: DateTime.now(),
+        commentaire: _commentaire.text.trim(),
+        photos: List.of(_photos),
       ),
     );
+    setState(() => _envoye = true);
   }
 
   @override
@@ -88,22 +111,7 @@ class _SignalerPageState extends State<SignalerPage> {
         ),
         title: const Text('Signaler'),
       ),
-      body: switch (widget.etat) {
-        EtatSignaler.envoiReussi => const _Confirmation(
-            icone: Icons.check,
-            couleur: CouleursMobiCI.woroWoro,
-            titre: 'Signalement envoyé',
-            texte: 'Merci ! Il apparaît maintenant sur la carte avec l’heure.',
-          ),
-        EtatSignaler.enAttente => const _Confirmation(
-            icone: Icons.more_horiz,
-            couleur: CouleursMobiCI.orange,
-            titre: 'Signalement en attente',
-            texte: 'Pas de connexion : il sera envoyé automatiquement au '
-                'retour du réseau.',
-          ),
-        _ => _formulaire(),
-      },
+      body: _envoye ? _confirmation() : _formulaire(),
     );
   }
 
@@ -127,12 +135,26 @@ class _SignalerPageState extends State<SignalerPage> {
           ),
           const SizedBox(height: 8),
           TextFormField(
-            controller: _localisation,
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.place),
-              border: OutlineInputBorder(),
+            controller: _localisationCtrl,
+            readOnly: true,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.my_location),
+              suffixIcon: IconButton(
+                tooltip: 'Actualiser ma position',
+                icon: const Icon(Icons.refresh),
+                onPressed: () {
+                  setState(() {
+                    _position = null;
+                    _localisationCtrl.text = 'Localisation en cours…';
+                  });
+                  _localiser();
+                },
+              ),
+              border: const OutlineInputBorder(),
             ),
-            validator: (v) => validerObligatoire(v, 'La localisation'),
+            validator: (_) => _position == null
+                ? 'Position introuvable : activez la localisation'
+                : null,
           ),
           const SizedBox(height: 16),
           const Text(
@@ -164,6 +186,7 @@ class _SignalerPageState extends State<SignalerPage> {
   }
 
   Widget _tuileType(int i) {
+    final type = _types[i];
     final choisi = _choix == i;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -184,7 +207,9 @@ class _SignalerPageState extends State<SignalerPage> {
                   color: CouleursMobiCI.orange,
                 ),
                 const SizedBox(width: 12),
-                Text(_types[i]),
+                Icon(type.icone, size: 20, color: type.couleur),
+                const SizedBox(width: 8),
+                Expanded(child: Text(type.libelle)),
               ],
             ),
           ),
@@ -206,11 +231,11 @@ class _SignalerPageState extends State<SignalerPage> {
           spacing: 10,
           runSpacing: 10,
           children: [
-            for (var i = 0; i < _photos; i++) _miniature(),
-            if (_photos < 3)
+            for (var i = 0; i < _photos.length; i++) _miniature(i),
+            if (_photos.length < 3)
               InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () => setState(() => _photos++),
+                onTap: _prendrePhoto,
                 child: Container(
                   width: 84,
                   height: 84,
@@ -224,7 +249,7 @@ class _SignalerPageState extends State<SignalerPage> {
                       Icon(Icons.add_a_photo, color: CouleursMobiCI.orange),
                       SizedBox(height: 4),
                       Text(
-                        'Ajouter',
+                        'Prendre',
                         style: TextStyle(
                           fontSize: 12,
                           color: CouleursMobiCI.orange,
@@ -245,24 +270,24 @@ class _SignalerPageState extends State<SignalerPage> {
     );
   }
 
-  Widget _miniature() {
+  Widget _miniature(int i) {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Container(
-          width: 84,
-          height: 84,
-          decoration: BoxDecoration(
-            color: CouleursMobiCI.fond,
-            borderRadius: BorderRadius.circular(8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.file(
+            File(_photos[i]),
+            width: 84,
+            height: 84,
+            fit: BoxFit.cover,
           ),
-          child: const Icon(Icons.image, size: 36, color: Colors.black38),
         ),
         Positioned(
           top: -6,
           right: -6,
           child: InkWell(
-            onTap: () => setState(() => _photos--),
+            onTap: () => setState(() => _photos.removeAt(i)),
             child: const CircleAvatar(
               radius: 11,
               backgroundColor: CouleursMobiCI.rouge,
@@ -273,24 +298,8 @@ class _SignalerPageState extends State<SignalerPage> {
       ],
     );
   }
-}
 
-// Écran de confirmation (envoi réussi ou en attente)
-class _Confirmation extends StatelessWidget {
-  const _Confirmation({
-    required this.icone,
-    required this.couleur,
-    required this.titre,
-    required this.texte,
-  });
-
-  final IconData icone;
-  final Color couleur;
-  final String titre;
-  final String texte;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _confirmation() {
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -301,18 +310,26 @@ class _Confirmation extends StatelessWidget {
             height: 84,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: couleur, width: 3),
+              border: Border.all(color: CouleursMobiCI.woroWoro, width: 3),
             ),
-            child: Icon(icone, size: 40, color: couleur),
+            child: const Icon(
+              Icons.check,
+              size: 40,
+              color: CouleursMobiCI.woroWoro,
+            ),
           ),
           const SizedBox(height: 20),
-          Text(
-            titre,
+          const Text(
+            'Signalement envoyé',
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
-          Text(texte, textAlign: TextAlign.center),
+          const Text(
+            'Merci ! Il apparaît maintenant sur les trajets concernés, '
+            'avec l’heure.',
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 24),
           SizedBox(
             width: double.infinity,
