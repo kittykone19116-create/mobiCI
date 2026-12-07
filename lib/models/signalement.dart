@@ -15,6 +15,9 @@ enum TypeSignalement {
   final Color couleur;
 }
 
+// « En attente » tant que le signalement n'a pas pu être envoyé (pas de réseau)
+enum StatutEnvoi { enAttente, envoye }
+
 class Signalement {
   final String id;
   final TypeSignalement type;
@@ -23,6 +26,7 @@ class Signalement {
   final DateTime date;
   final String commentaire;
   final List<String> photos; // chemins des photos prises
+  final StatutEnvoi statut;
 
   const Signalement({
     required this.id,
@@ -32,5 +36,44 @@ class Signalement {
     required this.date,
     this.commentaire = '',
     this.photos = const [],
+    this.statut = StatutEnvoi.envoye,
   });
+
+  Signalement avecStatut(StatutEnvoi nouveau) => Signalement(
+        id: id,
+        type: type,
+        position: position,
+        lieu: lieu,
+        date: date,
+        commentaire: commentaire,
+        photos: photos,
+        statut: nouveau,
+      );
+
+  // Pour l'enregistrer sur le téléphone
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'type': type.name,
+        'lat': position.latitude,
+        'lng': position.longitude,
+        'lieu': lieu,
+        'date': date.millisecondsSinceEpoch,
+        'commentaire': commentaire,
+        'photos': photos,
+        'statut': statut.name,
+      };
+
+  factory Signalement.fromJson(Map<String, dynamic> j) => Signalement(
+        id: j['id'] as String,
+        type: TypeSignalement.values.byName(j['type'] as String),
+        position: LatLng(
+          (j['lat'] as num).toDouble(),
+          (j['lng'] as num).toDouble(),
+        ),
+        lieu: j['lieu'] as String,
+        date: DateTime.fromMillisecondsSinceEpoch(j['date'] as int),
+        commentaire: j['commentaire'] as String? ?? '',
+        photos: List<String>.from(j['photos'] as List? ?? const []),
+        statut: StatutEnvoi.values.byName(j['statut'] as String),
+      );
 }

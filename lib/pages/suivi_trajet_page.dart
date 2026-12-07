@@ -1,3 +1,6 @@
+import '../services/voix_service.dart';
+import '../widgets/bouton_voix.dart';
+import '../widgets/fond_hors_ligne.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -58,6 +61,8 @@ class _SuiviTrajetPageState extends State<SuiviTrajetPage> {
   bool _suivre = true; // la carte suit la personne
   bool _arrive = false;
   String? _alerteId;
+    String? _dernierMessage;
+  bool _arriveAnnoncee = false;
   ResultatPosition? _statut;
 
   Lieu get _depart => widget.itineraire.segments.first.monter;
@@ -133,11 +138,24 @@ class _SuiviTrajetPageState extends State<SuiviTrajetPage> {
       _abscisse = abscisse;
       _arrive = ecart <= 300 && _total - abscisse < 100;
     });
-    // Un nouveau signalement devant : vibration en plus de l'alerte à l'écran
-    final alerte = _alerte();
-    if (alerte != null && alerte.$1.signalement.id != _alerteId) {
-      _alerteId = alerte.$1.signalement.id;
-      HapticFeedback.heavyImpact();
+    if (_arrive) {
+      if (!_arriveAnnoncee) {
+        _arriveAnnoncee = true;
+        VoixService.parler('Vous êtes arrivé à ${_arrivee.nom}.');
+      }
+    } else {
+      _annoncerConsigne();
+      // Un signalement approche : vibration, alerte à l'écran et à voix haute
+      final alerte = _alerte();
+      if (alerte != null && alerte.$1.signalement.id != _alerteId) {
+        _alerteId = alerte.$1.signalement.id;
+        HapticFeedback.heavyImpact();
+        final s = alerte.$1.signalement;
+        VoixService.parler(
+          'Attention : ${s.type.libelle} dans ${_distanceParlee(alerte.$2)}, '
+          '${s.lieu}.',
+        );
+      }
     }
     if (_suivre && _carteprete && ecart <= 300) _carte.move(p, 16);
   }
@@ -185,6 +203,28 @@ class _SuiviTrajetPageState extends State<SuiviTrajetPage> {
 
   void _terminer() => context.go('/');
 
+  String _distanceParlee(double metres) {
+    if (metres < 1000) return '${(metres / 10).round() * 10} mètres';
+    return '${(metres / 1000).toStringAsFixed(1).replaceAll('.', ',')} kilomètres';
+  }
+
+  // Lit la consigne à l'approche de chaque montée ou descente
+  void _annoncerConsigne() {
+    if (!_surLeTrajet) return;
+    final i = _evenements.indexWhere(
+      (e) => e.monter ? _abscisse < e.abscisse + 60 : _abscisse < e.abscisse - 30,
+    );
+    if (i < 0) return;
+    final e = _evenements[i];
+    final reste = e.abscisse - _abscisse;
+    final palier = reste < 30 ? 0 : (reste < 200 ? 1 : (reste < 500 ? 2 : 3));
+    final cle = '$i-$palier';
+    if (cle == _dernierMessage) return;
+    _dernierMessage = cle;
+    VoixService.parler(
+      palier == 0 ? e.texte : '${e.texte}, dans ${_distanceParlee(reste)}',
+    );
+  }
   String _consigne() {
     if (_position == null) return 'Recherche de votre position…';
     if (!_surLeTrajet) {
@@ -211,6 +251,7 @@ class _SuiviTrajetPageState extends State<SuiviTrajetPage> {
               context.canPop() ? context.pop() : context.go('/'),
         ),
         title: const Text('Trajet en cours'),
+        actions: const [BoutonVoix()],
       ),
       body: Column(
         children: [
@@ -264,6 +305,7 @@ class _SuiviTrajetPageState extends State<SuiviTrajetPage> {
     return FlutterMap(
       mapController: _carte,
       options: MapOptions(
+      backgroundColor: const Color(0xFFF3F1EA),
         initialCameraFit: CameraFit.bounds(
           bounds: LatLngBounds.fromPoints(_trace),
           padding: const EdgeInsets.all(40),
@@ -277,9 +319,11 @@ class _SuiviTrajetPageState extends State<SuiviTrajetPage> {
         ),
       ),
       children: [
+      const FondHorsLigne(),
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.example.mobici',
+          evictErrorTileStrategy: EvictErrorTileStrategy.notVisibleRespectMargin,
         ),
         PolylineLayer(
           polylines: [

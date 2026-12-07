@@ -1,3 +1,7 @@
+import '../services/voix_service.dart';
+import '../widgets/fond_hors_ligne.dart';
+import '../widgets/bandeau_hors_ligne.dart';
+import '../widgets/bouton_voix.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
@@ -62,6 +66,15 @@ class _ResultatsItinerairePageState extends State<ResultatsItinerairePage> {
       mode: _mode,
     );
     _choix = 0;
+        VoixService.parler(
+      _resultats.isEmpty
+          ? 'Itinéraire pas encore disponible.'
+          : '${_resultats.length} '
+              'itinéraire${_resultats.length > 1 ? 's' : ''} trouvé'
+              '${_resultats.length > 1 ? 's' : ''}. '
+              'Le plus rapide : ${_resultats.first.resume}, '
+              'environ ${_resultats.first.dureeMinutes} minutes.',
+    );
   }
 
   void _changerMode(ModeTransport? mode) {
@@ -92,9 +105,11 @@ class _ResultatsItinerairePageState extends State<ResultatsItinerairePage> {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 16),
             ),
+            actions: const [BoutonVoix()],
           ),
           body: Column(
             children: [
+             const BandeauHorsLigne(margin: EdgeInsets.fromLTRB(16, 8, 16, 8)),
               SizedBox(height: 260, child: _carte(selection, surTrajet)),
               const SizedBox(height: 8),
               _filtres(),
@@ -129,6 +144,7 @@ class _ResultatsItinerairePageState extends State<ResultatsItinerairePage> {
         FlutterMap(
           key: ValueKey('$_mode-$_choix-${_resultats.length}'),
           options: MapOptions(
+          backgroundColor: const Color(0xFFF3F1EA),
             initialCameraFit: CameraFit.bounds(
               bounds: LatLngBounds.fromPoints(points),
               padding: const EdgeInsets.all(40),
@@ -138,10 +154,14 @@ class _ResultatsItinerairePageState extends State<ResultatsItinerairePage> {
             ),
           ),
           children: [
+          const FondHorsLigne(),
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.example.mobici',
+                    evictErrorTileStrategy:
+                  EvictErrorTileStrategy.notVisibleRespectMargin,
             ),
+            
             if (selection != null)
               PolylineLayer(
                 polylines: [
@@ -363,8 +383,9 @@ class _ResultatsItinerairePageState extends State<ResultatsItinerairePage> {
                         st.signalement.type.libelle,
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      Text(
-                        '${st.signalement.lieu} · ${_ilYa(st.signalement.date)}',
+                                            Text(
+                        '${st.signalement.lieu} · ${_ilYa(st.signalement.date)}'
+                        '${st.signalement.statut == StatutEnvoi.enAttente ? ' · en attente d’envoi' : ''}',
                         style: const TextStyle(color: Colors.black54),
                       ),
                     ],

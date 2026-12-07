@@ -7,8 +7,11 @@ import '../data/lieux_data.dart';
 import '../data/signalements_store.dart';
 import '../models/signalement.dart';
 import '../services/position_service.dart';
+import '../services/voix_service.dart';
 import '../theme.dart';
 import '../utils/validateurs.dart';
+import '../widgets/bouton_voix.dart';
+import '../services/connexion_service.dart';
 
 class SignalerPage extends StatefulWidget {
   const SignalerPage({super.key});
@@ -27,8 +30,10 @@ class _SignalerPageState extends State<SignalerPage> {
   ];
 
   final _formKey = GlobalKey<FormState>();
-  final _localisationCtrl = TextEditingController(text: 'Localisation en cours…');
+  final _localisationCtrl =
+      TextEditingController(text: 'Localisation en cours…');
   final _commentaire = TextEditingController();
+  final _commentaireFocus = FocusNode();
   final _selecteur = ImagePicker();
 
   int? _choix; // null = aucun type choisi (bouton Envoyer grisé)
@@ -36,10 +41,19 @@ class _SignalerPageState extends State<SignalerPage> {
   LatLng? _position;
   String _lieuProche = '';
   bool _envoye = false;
+  bool _enAttente = false; // envoyé plus tard, au retour du réseau
 
   @override
   void initState() {
     super.initState();
+    _commentaireFocus.addListener(() {
+      if (_commentaireFocus.hasFocus) {
+        VoixService.parler(
+          'Champ commentaire, facultatif. Deux cents caractères au maximum.',
+        );
+      }
+    });
+    VoixService.parler('Signaler une perturbation. Choisissez le type de problème.');
     _localiser();
   }
 
@@ -47,6 +61,7 @@ class _SignalerPageState extends State<SignalerPage> {
   void dispose() {
     _localisationCtrl.dispose();
     _commentaire.dispose();
+    _commentaireFocus.dispose();
     super.dispose();
   }
 
@@ -64,6 +79,11 @@ class _SignalerPageState extends State<SignalerPage> {
         _localisationCtrl.text = 'Ma position actuelle (près de $_lieuProche)';
       }
     });
+    VoixService.parler(
+      position == null
+          ? PositionService.message(statut)
+          : 'Localisation : ma position actuelle, près de $_lieuProche.',
+    );
   }
 
   Future<void> _prendrePhoto() async {
@@ -76,6 +96,7 @@ class _SignalerPageState extends State<SignalerPage> {
       );
       if (photo == null || !mounted) return;
       setState(() => _photos.add(photo.path));
+      VoixService.parler('Photo ajoutée. ${_photos.length} sur 3.');
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -84,20 +105,45 @@ class _SignalerPageState extends State<SignalerPage> {
     }
   }
 
-  void _envoyer() {
+    Future<void> _envoyer() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    ajouterSignalement(
-      Signalement(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        type: _types[_choix!],
-        position: _position!,
-        lieu: _lieuProche,
-        date: DateTime.now(),
-        commentaire: _commentaire.text.trim(),
-        photos: List.of(_photos),
-      ),
+    // Sans réseau : message de la maquette, puis mise en attente
+    if (!ConnexionService.enLigne.value) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Pas de connexion internet'),
+          content: const Text(
+            'Passez en mode hors-ligne : votre signalement sera envoyé au '
+            'retour du réseau.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+    }
+    final s = await enregistrerSignalement(
+      type: _types[_choix!],
+      position: _position!,
+      lieu: _lieuProche,
+      commentaire: _commentaire.text.trim(),
+      photos: List.of(_photos),
     );
-    setState(() => _envoye = true);
+    if (!mounted) return;
+    setState(() {
+      _envoye = true;
+      _enAttente = s.statut == StatutEnvoi.enAttente;
+    });
+    VoixService.parler(
+      _enAttente
+          ? 'Signalement en attente. Il sera envoyé au retour du réseau.'
+          : 'Signalement envoyé. Merci.',
+    );
   }
 
   @override
@@ -110,6 +156,7 @@ class _SignalerPageState extends State<SignalerPage> {
               context.canPop() ? context.pop() : context.go('/'),
         ),
         title: const Text('Signaler'),
+        actions: const [BoutonVoix()],
       ),
       body: _envoye ? _confirmation() : _formulaire(),
     );
@@ -164,6 +211,7 @@ class _SignalerPageState extends State<SignalerPage> {
           const SizedBox(height: 8),
           TextFormField(
             controller: _commentaire,
+            focusNode: _commentaireFocus,
             maxLines: 3,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(border: OutlineInputBorder()),
@@ -195,7 +243,10 @@ class _SignalerPageState extends State<SignalerPage> {
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
-          onTap: () => setState(() => _choix = i),
+          onTap: () {
+            setState(() => _choix = i);
+            VoixService.parler('${type.libelle} sélectionné.');
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             child: Row(
@@ -300,6 +351,8 @@ class _SignalerPageState extends State<SignalerPage> {
   }
 
   Widget _confirmation() {
+    final couleur =
+        _enAttente ? CouleursMobiCI.orange : CouleursMobiCI.woroWoro;
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -310,24 +363,27 @@ class _SignalerPageState extends State<SignalerPage> {
             height: 84,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: CouleursMobiCI.woroWoro, width: 3),
+              border: Border.all(color: couleur, width: 3),
             ),
-            child: const Icon(
-              Icons.check,
+            child: Icon(
+              _enAttente ? Icons.more_horiz : Icons.check,
               size: 40,
-              color: CouleursMobiCI.woroWoro,
+              color: couleur,
             ),
           ),
           const SizedBox(height: 20),
-          const Text(
-            'Signalement envoyé',
+          Text(
+            _enAttente ? 'Signalement en attente' : 'Signalement envoyé',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Merci ! Il apparaît maintenant sur les trajets concernés, '
-            'avec l’heure.',
+          Text(
+            _enAttente
+                ? 'Pas de connexion : il sera envoyé automatiquement au '
+                    'retour du réseau.'
+                : 'Merci ! Il apparaît maintenant sur les trajets concernés, '
+                    'avec l’heure.',
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
