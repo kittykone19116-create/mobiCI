@@ -1,17 +1,27 @@
-# mobici
+# MobiCI
 
-A new Flutter project.
+Application mobile (Flutter) qui aide à se déplacer à Abidjan en gbaka, wôrô-wôrô
+et bateau-bus : recherche d'itinéraire, trajet sur la carte, signalement des
+perturbations, suivi GPS, utilisation hors connexion.
 
-## Getting Started
+## Fonctions
+- Carte d'Abidjan avec la position de l'utilisateur
+- Recherche avec suggestions de lieux, départ rempli par la position
+- Itinéraires filtrables par mode, durée et tarif estimés
+- Signalements colorés selon leur type, avec photos et légende
+- Suivi du trajet avec le GPS, alertes à l'approche d'un signalement
+- Favoris, bandeau hors-ligne avec date des données, lecture vocale
 
-This project is a starting point for a Flutter application.
+## Lancer l'application
+    flutter pub get
+    flutter run -d <identifiant-du-telephone>
 
-A few resources to get you started if this is your first Flutter project:
+## Données
+- Lignes, arrêts et tarifs : estimations de départ, à vérifier sur le terrain.
+- Fond de carte : © OpenStreetMap contributors (données routières enregistrées
+  dans `assets/abidjan.geojson`, carte en ligne quand il y a du réseau).
+- Les signalements sont enregistrés sur le téléphone ; l'envoi au serveur est
+  simulé en attendant l'API.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Documents
+La fiche projet est dans `docs/J1_fiche_projet.docx`.
