@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
@@ -94,8 +95,20 @@ Future<List<String>> _conserverPhotos(List<String> chemins) async {
 // Tant qu'il n'y a pas de serveur, l'envoi est simulé.
 // Séance 6 : cet appel sera remplacé par une requête vers l'API REST.
 Future<bool> _envoyerAuServeur(Signalement s) async {
-  await Future<void>.delayed(const Duration(milliseconds: 300));
-  return true;
+  try {
+    final donnees = s.toJson();
+    donnees['photos'] = <String>[]; // les photos restent sur le téléphone
+    donnees['statut'] = StatutEnvoi.envoye.name;
+    await FirebaseFirestore.instance
+        .collection('signalements')
+        .doc(s.id)
+        .set(donnees)
+        .timeout(const Duration(seconds: 10));
+    return true;
+  } catch (e) {
+    debugPrint('Envoi impossible : $e');
+    return false;
+  }
 }
 
 bool _synchroEnCours = false;
@@ -174,4 +187,19 @@ List<SignalementSurTrajet> signalementsSurTrajet(
     }
   }
   return res;
+}
+void ecouterSignalements() {
+  FirebaseFirestore.instance.collection('signalements').snapshots().listen((
+    reponse,
+  ) {
+    final connus = {for (final s in signalements.value) s.id};
+    final nouveaux = [
+      for (final doc in reponse.docs)
+        if (!connus.contains(doc.id))
+          Signalement.fromJson(doc.data()).avecStatut(StatutEnvoi.envoye),
+    ];
+    if (nouveaux.isNotEmpty) {
+      signalements.value = [...signalements.value, ...nouveaux];
+    }
+  });
 }

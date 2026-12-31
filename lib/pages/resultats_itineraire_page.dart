@@ -1,4 +1,5 @@
 import '../services/voix_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../widgets/fond_hors_ligne.dart';
 import '../widgets/bandeau_hors_ligne.dart';
 import '../widgets/bouton_voix.dart';
@@ -124,6 +125,7 @@ class _ResultatsItinerairePageState extends State<ResultatsItinerairePage> {
                             _carteItineraire(i),
                           _listeSignalements(surTrajet),
                           const SizedBox(height: 8),
+                          _lignesFirestore(),
                           const Text('Durées et tarifs : estimations.'),
                         ],
                       ),
@@ -398,6 +400,30 @@ class _ResultatsItinerairePageState extends State<ResultatsItinerairePage> {
     );
   }
 
+  // Lit la collection « lignes » de Firestore, en direct
+  Widget _lignesFirestore() {
+    return StreamBuilder(
+      stream: FirebaseFirestore.instance.collection('lignes').snapshots(),
+      builder: (context, resultat) {
+        if (resultat.hasError) return Text('Erreur : ${resultat.error}');
+        if (!resultat.hasData) return const Text('Chargement...');
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Lignes enregistrées (Firebase)',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            for (final doc in resultat.data!.docs)
+              ListTile(
+               title: Text('${doc['nom']}'),
+               subtitle: Text('${doc['mode']} · ${doc['tarif']} FCFA'),
+              ),
+          ],
+        );
+      },
+    );
+  }
   Widget _aucunItineraire() {
     return ListView(
       padding: const EdgeInsets.all(24),
