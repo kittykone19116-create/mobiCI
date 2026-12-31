@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "831811448399",
+    "project_id": "mobici-7e472",
+    "storage_bucket": "mobici-7e472.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:831811448399:android:3a67061cf34ca13ac9843a",
+        "android_client_info": {
+          "package_name": "com.example.mobici"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDtXEFe89rMgdvmf2CwVBRz6RvMUPRy6QQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
